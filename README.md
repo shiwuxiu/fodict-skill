@@ -1,169 +1,128 @@
-# fodict - 佛教辞典智能检索 Skill
+# FoDict Skill (`dict.fo`)
 
-> Claude Code 专用佛教术语检索技能，一键查询近百部佛学辞典。
+> 佛学与汉语多语种辞典 Agent Skill —— 让 Claude Code、Codex、Antigravity、Cursor、OpenClaw 等 AI 助手一键调用 [dict.fo](https://dict.fo) 官网全部公开能力：292 部权威辞典、976 万+ 词条、AI 四语佛学百科、43,000+ 梵汉英词根与 48kHz 梵音发音。
 
-## 功能特性
+## v2.0 全面升级亮点
 
-- 🔍 **繁简通搜** - 输入简体自动匹配繁体，无需手动转换
-- 🔄 **智能跳转** - 自动解析 `@@@LINK=` 跳转词条，直达目标内容
-- 📚 **多辞典聚合** - 同一术语聚合展示不同辞典的解释
-- 🔗 **相关推荐** - 自动推荐相关词条和反向链接
-- 🎯 **多种匹配** - 精确匹配、前缀匹配、模糊匹配、全文搜索
+伴随 [dict.fo](https://dict.fo) 底层性能大进化，进入毫秒级响应与全量辞书扩充，`fodict-skill` v2.0 完成彻底重构：
 
-## 数据来源
+- **词典规模跃升**：从初代 ~90 部 / ~50 万词条，全面扩展至 **292 部权威辞典 / 9,761,425 词条**，覆盖佛学大辞典、梵/巴/藏/日/英多语种工具书，以及《说文解字》《广韵》《康熙字典》《汉语大词典》《古代汉语词典》等古今汉语辞书。
+- **AI 四语佛学百科精解**：接入 `4,973` 个核心佛学概念、`366` 组多义项、`49,750` 条别名，支持 **简体中文 / 繁体中文 / English / 日本語** 四语切换，附 `[n]` 原辞典溯源与学界分歧说明。
+- **梵汉英词根库 + 48kHz 梵音发音**：内置 `43,486` 条梵文词形/词根正反查（支持 IAST、去变音拼写如 `prajna` 与中文反查如 `般若`），并可直接合成男女声 48kHz 梵音 WAV 音频。
+- **藏文双向检索 + 单字音韵构形**：支持藏文 Unicode（`བྱང་ཆུབ`）与 Wylie 转写（`byang chub`）双通检索；查单字自动附带多来源注音、反切、部首、异体及权威原书扫描图链接。
+- **标准 `SKILL.md` + 零依赖 CLI**：移除旧版 `fodict.skill` 与已下线接口，升级为通用开放 Skill 目录结构，自带零外部依赖的 `scripts/fodict.py`（自动并行请求、HTML/脏行清洗、空壳折叠与批量核校）。
 
-**阿弥陀佛大辞典数据库**
-- 词条总数：约50万条
-- 收录辞典：近百部佛学辞典
+## 目录结构
 
-主要辞典包括：
-- 佛光大辞典增订版
-- 丁福保佛学大辞典
-- 中华佛教百科全书
-- 阿含辞典（庄春江）
-- 法相辞典（朱芾煌）
-- 禅宗大词典
-- 宗教大辞典
-- 佛源语词词典
-- 三藏法数
-- 閱藏知津
-- 瑜伽师地论
-- 大智度论
-- 等90+部辞典
-
-## API端点
-
-公开API地址：`https://dict.fo/api`
-
-| 端点 | 功能 |
-|------|------|
-| `/api/terms/search` | 搜索词条（繁简通搜） |
-| `/api/terms/suggestions` | 搜索建议（自动补全） |
-| `/api/terms/by-name/:name` | 精确名称查询 |
-| `/api/terms/related/:name` | 相关词条 |
-| `/api/terms/reverse-links/:name` | 反向链接 |
-| `/api/dictionaries` | 辞典列表 |
-| `/api/categories` | 分类列表 |
+```text
+fodict-skill/
+├── SKILL.md            # 标准 Agent Skill 定义（通用多客户端）
+├── scripts/
+│   └── fodict.py       # 零外部依赖 Python 3 CLI（仅用标准库）
+└── README.md
+```
 
 ## 安装方法
 
-### 方法一：直接安装
+### 方式一：通过 Git 克隆安装（推荐）
+
+按你使用的 AI 客户端选择对应技能目录：
 
 ```bash
-# 克隆仓库
+# Claude Code
 git clone https://github.com/shiwuxiu/fodict-skill.git ~/.claude/skills/fodict
+
+# Codex / 通用 Agent Skills 目录
+git clone https://github.com/shiwuxiu/fodict-skill.git ~/.agents/skills/fodict
+
+# Antigravity
+git clone https://github.com/shiwuxiu/fodict-skill.git ~/.gemini/config/skills/fodict
 ```
 
-### 方法二：手动安装
+### 方式二：直接作为命令行工具使用
 
-将 `fodict.skill` 文件复制到：
-- macOS/Linux: `~/.claude/skills/fodict/`
-- Windows: `C:\Users\<用户名>\.claude\skills\fodict\`
-
-## 使用方法
-
-### 在 Claude Code 中使用
-
-直接询问佛教术语即可自动触发：
-
-```
-用户: 什么是涅槃？
-Claude: [自动调用fodict查询并返回结果]
-```
-
-### 触发关键词
-
-- "什么是XXX" / "解释一下XXX"
-- "XXX在佛教中指什么"
-- "佛教术语解释"
-- "佛学名词定义"
-- "查佛教词汇"
-
-### API 直接调用
+仅需 Python 3.8+，无需安装任何第三方依赖包：
 
 ```bash
-# 搜索词条
-curl -s "https://dict.fo/api/terms/search?query=涅槃&limit=10"
-
-# 精确查询
-curl -s "https://dict.fo/api/terms/by-name/般若"
-
-# 搜索建议
-curl -s "https://dict.fo/api/terms/suggestions?q=阿弥"
-
-# 获取辞典列表
-curl -s "https://dict.fo/api/dictionaries"
+git clone https://github.com/shiwuxiu/fodict-skill.git
+cd fodict-skill
+python3 scripts/fodict.py lookup 般若
 ```
 
-## 输出示例
+## 快速上手
 
-```
-## 涅槃
+### 在 AI 助手中直接提问
 
-【梵文】 nirvāna  【巴利文】 nibbāna
+安装后直接向 AI 提问即可自动触发：
 
-┌─────────────────────────────────────┐
-│ 出处：宗教大辞典                      │
-├─────────────────────────────────────┤
-│ 涅槃，梵文Nirvana的音译，旧译「泥日」│
-│ 「泥洹」等，意译「灭」「灭度」「寂灭」│
-│ 「无为」等。佛教全部修习所要达到的   │
-│ 最高理想...                          │
-└─────────────────────────────────────┘
+- “什么是般若？帮我对照佛光大辞典和丁福保的解释，并给出梵巴原语。”
+- “查一下藏文 `བྱང་ཆུབ`（或 `byang chub`）在各词典里的释义。”
+- “用英语和日语分别解释一下『缘起』，附来源出处。”
+- “帮我查一下 `prajna` 相关的梵文词根，并生成一份 `prajñā` 的 48kHz 梵音读音文件。”
+- “查一下『一』字在《说文解字》和《广韵》里的记录和辅助信息。”
 
-→ 相关：般若、解脱、菩提、如来
-```
-
-## 一键查询脚本
+### CLI 命令速查
 
 ```bash
-# 添加到 ~/.bashrc 或 ~/.zshrc
-fodict() {
-  local term="$1"
-  curl -s "https://dict.fo/api/terms/search?query=${term}&limit=5" \
-    | jq -r '.[] | "## \(.term)\n出处：综合辞典\n\(.preview[:200])\n"'
-}
+# 综合查词（并行拉取百科精解 + 梵文词根 + 单字资料 + 多辞典释义）
+python3 scripts/fodict.py lookup 涅槃
 
-# 使用
-fodict 涅槃
+# 查四语佛学百科（展开全文、多义项、分歧与 [n] 来源摘录）
+python3 scripts/fodict.py wiki 般若 --sources
+python3 scripts/fodict.py wiki 般若 --lang en
+
+# 多辞典深度考据（按辞典名、语种、前缀、上下文筛选，或输出扫描原图链接）
+python3 scripts/fodict.py dicts 缘起 --dict 佛光 --max-chars 0
+python3 scripts/fodict.py dicts prajna --filter-lang sa
+python3 scripts/fodict.py dicts 般若 --prefix --limit 5
+python3 scripts/fodict.py dicts 一 --scans --dict 说文
+
+# 梵汉英词根查询（IAST / 无变音 / 中文反查）
+python3 scripts/fodict.py sanskrit prajna
+python3 scripts/fodict.py sanskrit 般若 --core-only
+
+# 48kHz 梵音发音合成（male / female）
+python3 scripts/fodict.py tts "prajñā" --voice male -o prajna.wav
+
+# 单字音韵/部首/异体资料
+python3 scripts/fodict.py char 一 --all
+
+# 实时词头建议与批量查词
+python3 scripts/fodict.py suggest 阿弥
+python3 scripts/fodict.py batch 般若 涅槃 缘起 真如
+
+# 检查在线状态与当前词典规模
+python3 scripts/fodict.py health
 ```
 
-## 搜索参数
+所有子命令均支持 `--json` 输出干净的结构化数据。
 
-```
-/api/terms/search?
-  query=搜索词      # 关键词（简繁通用）
-  limit=10          # 返回数量（默认100）
-  offset=0          # 分页偏移
-  category=佛教     # 分类过滤（可选）
-  mode=hybrid       # 搜索模式（默认）
-```
+## 公开只读 API 速查
 
-**匹配类型**：
-- `exact` - 精确匹配（最高优先级）
-- `prefix` - 前缀匹配
-- `fts` - 全文搜索
-- `fuzzy` - 模糊匹配
-- `contains` - 包含匹配
+根地址：`https://dict.fo`（公开免费，无需认证或 API Key）
 
-## 技术细节
+| 端点 | 功能 | 示例 |
+| :--- | :--- | :--- |
+| `GET /api/dictionaries/resolve` | 292 部辞典统一检索（支持 `per_dictionary_limit`、`prefix=true`、`context`） | `/api/dictionaries/resolve?q=般若&per_dictionary_limit=3` |
+| `GET /api/wiki/entry` | AI 四语佛学百科精解（含多义项、分歧与溯源） | `/api/wiki/entry?q=般若` |
+| `GET /api/sanskrit/lookup` | 43,486 条梵汉英词根词形正反查 | `/api/sanskrit/lookup?q=prajna` |
+| `GET /api/tts/sanskrit` | 48kHz 梵音 WAV 发音（`voice=male\|female`，限 120 字符） | `/api/tts/sanskrit?text=prajñā&voice=male` |
+| `GET /api/dictionaries/characters` | 单字注音、部首、异体等辅助资料 | `/api/dictionaries/characters?q=一&offset=0` |
+| `GET /api/terms/suggestions` | 实时词头联想补全（最多 8 条） | `/api/terms/suggestions?q=阿弥` |
+| `GET /api/health` | 实时健康检查与词典规模 | `/api/health` |
 
-- API后端自动进行简繁转换（使用 OpenCC）
-- 跳转词条格式：`@@@LINK=目标词条`
-- HTML内容需清理提取纯文本
-- 词条名称可能有前导空格，精确匹配需注意
+> **v1.x 迁移提示**：旧版 `/api/terms/related/:name`、`/api/terms/reverse-links/:name`、`/api/dictionaries`、`/api/categories` 已下线；原 `/api/terms/search` 返回结构已切换为 `resolve` 对象格式，请统一迁移至 `/api/dictionaries/resolve` 与 `/api/wiki/entry`。
 
-## 安全说明
+## 安全与隐私说明
 
-- 本技能仅使用公开API，无敏感信息
-- API地址：`https://dict.fo/api`（公开网站）
-- 无需认证，无密码泄露风险
+- 本技能仅调用 `https://dict.fo` 公开只读接口，不包含任何凭据、私钥或敏感配置。
+- 无需登录账号，不上传本地用户文件。
+
+## 相关链接
+
+- 在线查词：[https://dict.fo](https://dict.fo)
+- 桌面与移动客户端（macOS / Windows / Android）：[https://dict.fo/install](https://dict.fo/install)
 
 ## 许可证
 
 MIT License
-
-## 相关链接
-
-- [dict.fo 网站](https://dict.fo)
-- [Claude Code](https://github.com/anthropics/claude-code)
