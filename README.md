@@ -2,9 +2,11 @@
 
 > 佛学与汉语多语种辞典 Agent Skill —— 让 Claude Code、Codex、Antigravity、Cursor、OpenClaw 等 AI 助手一键调用 [dict.fo](https://dict.fo) 官网全部公开能力：292 部权威辞典、976 万+ 词条、AI 四语佛学百科、43,000+ 梵汉英词根与 48kHz 梵音发音。
 
-## v2.0 全面升级亮点
+## v2.1 / v2.0 全面升级亮点
 
-伴随 [dict.fo](https://dict.fo) 底层性能大进化，进入毫秒级响应与全量辞书扩充，`fodict-skill` v2.0 完成彻底重构：
+伴随 [dict.fo](https://dict.fo) 底层性能大进化，进入毫秒级响应与全量辞书扩充，`fodict-skill` 完成彻底重构并与官网智能排序及五大分类全面同步：
+
+- **智能权威加权 + 五大读者分类**：与官网共享同一套意图感知权威排序（中文佛学词优先《佛光》《丁福保》《法相》《三藏法数》，梵巴词优先 Monier-Williams / Apte / Edgerton / DPD，藏文优先张怡荪《藏汉大辞典》/ 东嘎 / Rangjung Yeshe，单字兼顾佛学与小学训诂），并支持 `--category buddhist|hanzi|sanskrit_pali|tibetan|foreign`（佛学 / 汉语 / 梵巴 / 藏学 / 外语）一键精准筛选。
 
 - **词典规模跃升**：从初代 ~90 部 / ~50 万词条，全面扩展至 **292 部权威辞典 / 9,761,425 词条**，覆盖佛学大辞典、梵/巴/藏/日/英多语种工具书，以及《说文解字》《广韵》《康熙字典》《汉语大词典》《古代汉语词典》等古今汉语辞书。
 - **AI 四语佛学百科精解**：接入 `4,973` 个核心佛学概念、`366` 组多义项、`49,750` 条别名，支持 **简体中文 / 繁体中文 / English / 日本語** 四语切换，附 `[n]` 原辞典溯源与学界分歧说明。
@@ -71,11 +73,12 @@ python3 scripts/fodict.py lookup 涅槃
 python3 scripts/fodict.py wiki 般若 --sources
 python3 scripts/fodict.py wiki 般若 --lang en
 
-# 多辞典深度考据（按辞典名、语种、前缀、上下文筛选，或输出扫描原图链接）
+# 多辞典深度考据（按五大分类、辞典名、语种、前缀、上下文筛选，或输出扫描原图链接）
+python3 scripts/fodict.py dicts 般若 --category buddhist --top 6
+python3 scripts/fodict.py dicts 一 --category hanzi --scans
+python3 scripts/fodict.py dicts prajna --category sanskrit_pali
 python3 scripts/fodict.py dicts 缘起 --dict 佛光 --max-chars 0
-python3 scripts/fodict.py dicts prajna --filter-lang sa
 python3 scripts/fodict.py dicts 般若 --prefix --limit 5
-python3 scripts/fodict.py dicts 一 --scans --dict 说文
 
 # 梵汉英词根查询（IAST / 无变音 / 中文反查）
 python3 scripts/fodict.py sanskrit prajna
@@ -103,7 +106,7 @@ python3 scripts/fodict.py health
 
 | 端点 | 功能 | 示例 |
 | :--- | :--- | :--- |
-| `GET /api/dictionaries/resolve` | 292 部辞典统一检索（支持 `per_dictionary_limit`、`prefix=true`、`context`） | `/api/dictionaries/resolve?q=般若&per_dictionary_limit=3` |
+| `GET /api/dictionaries/resolve` | 292 部辞典统一检索（智能权威排序，支持 `category` 五大分类、`per_dictionary_limit`、`prefix=true`、`context`） | `/api/dictionaries/resolve?q=般若&category=buddhist&per_dictionary_limit=3` |
 | `GET /api/wiki/entry` | AI 四语佛学百科精解（含多义项、分歧与溯源） | `/api/wiki/entry?q=般若` |
 | `GET /api/sanskrit/lookup` | 43,486 条梵汉英词根词形正反查 | `/api/sanskrit/lookup?q=prajna` |
 | `GET /api/tts/sanskrit` | 48kHz 梵音 WAV 发音（`voice=male\|female`，限 120 字符） | `/api/tts/sanskrit?text=prajñā&voice=male` |

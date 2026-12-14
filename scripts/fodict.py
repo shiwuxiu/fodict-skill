@@ -40,9 +40,18 @@ NAV_BOILERPLATE_RE = re.compile(
     r"^(?:返回首页|返回目录|回首页|上一条\s*下一条|上一词\s*下一词|上一条|下一条|上一词|下一词)$"
 )
 PAGE_REF_RE = re.compile(
-    r"^(?:第?\d{1,5}[页頁]|(?:p{1,2}\.?\s*|第?\d{1,3}[卷冊册]\s*)\d{1,5}[a-dA-D]?|\d{1,5}[a-dA-D]|\d{1,5}\s*[-–~—]\s*\d{1,5}[a-dA-D]?)"
+    r"^(?:第?\d{1,5}[页頁]|(?:p{1,2}\.?\s*|第?\d{1,3}[卷冊册]\s*)\d{1,5}[a-dA-D]?|\d{1,5}[a-dA-D]|\d{1,5}\s*[-–~—]\s*\d{1,2}[a-dA-D]?)"
     r"(?:\s*[-–~—]\s*\d{1,5}[a-dA-D]?)?$"
 )
+DATE_OR_YEAR_RANGE_RE = re.compile(r"^(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{3,4}\s*[-–~—]\s*\d{3,4})$")
+VALID_CATEGORIES = ("buddhist", "hanzi", "sanskrit_pali", "tibetan", "foreign")
+CATEGORY_LABELS = {
+    "buddhist": "佛学",
+    "hanzi": "汉语",
+    "sanskrit_pali": "梵巴",
+    "tibetan": "藏学",
+    "foreign": "外语",
+}
 ORIGIN_BOILERPLATE_RE = re.compile(r"^(?:[来來]自|From\s*[:：])\s*(.+)$", re.IGNORECASE)
 LINK_REDIRECT_RE = re.compile(r"^@@@LINK=(.+)$", re.IGNORECASE)
 
@@ -135,9 +144,12 @@ def decode_dictionary_html(value: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ")
 
 
+_TRAD_TO_SIMP_SOURCE = str.maketrans("辭詞織廣說學語漢譯經論傳華國書體編", "辞词织广说学语汉译经论传华国书体编")
+
+
 def _norm_source_name(value: str) -> str:
     s = unicodedata.normalize("NFKC", value)
-    s = re.sub(r"\s+", "", s).replace("辭", "辞").replace("詞", "词")
+    s = re.sub(r"\s+", "", s).translate(_TRAD_TO_SIMP_SOURCE)
     return s.lower()
 
 
@@ -145,16 +157,10 @@ def _is_origin_boilerplate(line: str, source_dict: Optional[str] = None) -> bool
     m = ORIGIN_BOILERPLATE_RE.match(line)
     if not m:
         return False
-    raw_name = m.group(1).strip()
-    name = _norm_source_name(raw_name)
+    name = _norm_source_name(m.group(1))
     if name in ("nakamura", "nakamura佛教辞典", "fodict"):
         return True
-    if source_dict and name == _norm_source_name(source_dict):
-        return True
-    # Margin-only attribution boilerplate (handles Trad/Simp variants like 織田 vs 织田)
-    if re.search(r"(?:辞典|辭典|词典|詞典|字典|大典|百科)$", raw_name):
-        return True
-    return False
+    return bool(source_dict and name == _norm_source_name(source_dict))
 
 
 def clean_definition_text(
@@ -200,13 +206,14 @@ def clean_definition_text(
     cleaned = re.sub(r"(^|\n)([^\n]{1,18})\n\n(?=[^\n]{1,18}(?:\n|$))", r"\1\2\n", cleaned)
     cleaned = cleaned.strip()
 
-    # Detect single-line or multi-line page-reference-only stubs (e.g. "671c\n1056b")
+    # Detect single-line or multi-line page-reference-only stubs (e.g. "671c\n1056b", "1437-2")
+    # while preserving dates (2026-12-14) and lifespan year ranges (0602–0664).
     non_empty_lines = [ln.strip() for ln in cleaned.split("\n") if ln.strip()]
     non_echo_lines = [
         ln for ln in non_empty_lines
         if norm_term is None or unicodedata.normalize("NFC", ln) != norm_term
     ]
-    if non_echo_lines and all(PAGE_REF_RE.match(ln) for ln in non_echo_lines):
+    if non_echo_lines and all((not DATE_OR_YEAR_RANGE_RE.match(ln)) and PAGE_REF_RE.match(ln) for ln in non_echo_lines):
         return {
             "text": "",
             "page_ref": ", ".join(non_echo_lines),
@@ -279,6 +286,7 @@ def sanitize_item(item: Dict[str, Any], base_url: str = DEFAULT_BASE_URL) -> Dic
     out: Dict[str, Any] = {
         "term": item.get("term"),
         "source_dict": item.get("source_dict"),
+        "category": item.get("category"),
         "language": item.get("language"),
         "match_kind": item.get("match_kind"),
         "matched_form": item.get("matched_form"),
@@ -528,6 +536,10 @@ def render_dicts(
     lines = [
         f"### 原辞典释义（检索 {cov.get('searched_dictionary_count', '?')} 部，命中 {cov.get('hit_dictionary_count', len(groups))} 部，共 {cov.get('total_item_count', 0)} 条）"
     ]
+    cats = res.get("categories") or []
+    if len(cats) >= 2:
+        cat_summary = " · ".join(f"{c.get('label')}({c.get('key')}) {c.get('dictionary_count')}" for c in cats)
+        lines.append(f"- 分类分布：{cat_summary}（可用 `--category <key>` 精准筛选）")
     if shell_count and not include_stubs:
         lines.append(f"- 注：已自动折叠 {shell_count} 部仅含页码/无正文的索引条目（加 `--include-stubs` 可展开）。")
     if cov.get("truncated_dictionary_count"):
@@ -692,6 +704,7 @@ def _resolve_dicts(
     limit: int,
     prefix: bool,
     context: Optional[str],
+    category: Optional[str] = None,
     base_url: str,
 ) -> Dict[str, Any]:
     params: Dict[str, Any] = {
@@ -702,6 +715,8 @@ def _resolve_dicts(
         params["prefix"] = "true"
     if context:
         params["context"] = context
+    if category:
+        params["category"] = category
     return fetch_json("/api/dictionaries/resolve", params, base_url=base_url)
 
 
@@ -711,6 +726,7 @@ def cmd_dicts(args: argparse.Namespace) -> int:
         limit=args.limit,
         prefix=args.prefix,
         context=args.context,
+        category=args.category,
         base_url=args.base_url,
     )
     groups, shell_count = group_and_rank_items(
@@ -735,6 +751,7 @@ def cmd_dicts(args: argparse.Namespace) -> int:
     if args.json:
         payload = {
             "query": res.get("query"),
+            "categories": res.get("categories") or [],
             "coverage": res.get("coverage"),
             "character_data": res.get("character_data"),
             "shell_only_omitted_count": 0 if args.include_stubs else shell_count,
@@ -778,6 +795,7 @@ def _one_lookup(
     limit: int,
     prefix: bool,
     context: Optional[str],
+    category: Optional[str] = None,
     want_wiki: bool,
     want_sanskrit: bool,
     want_dicts: bool,
@@ -790,7 +808,7 @@ def _one_lookup(
         if want_sanskrit:
             tasks["sanskrit"] = pool.submit(fetch_json, "/api/sanskrit/lookup", {"q": term}, base_url)
         if want_dicts:
-            tasks["dicts"] = pool.submit(_resolve_dicts, term, limit=limit, prefix=prefix, context=context, base_url=base_url)
+            tasks["dicts"] = pool.submit(_resolve_dicts, term, limit=limit, prefix=prefix, context=context, category=category, base_url=base_url)
         for k, fut in tasks.items():
             try:
                 out[k] = fut.result()
@@ -806,6 +824,7 @@ def cmd_lookup(args: argparse.Namespace) -> int:
         limit=args.limit,
         prefix=args.prefix,
         context=args.context,
+        category=args.category,
         want_wiki=not args.no_wiki,
         want_sanskrit=not args.no_sanskrit,
         want_dicts=not args.no_dicts,
@@ -826,6 +845,7 @@ def cmd_lookup(args: argparse.Namespace) -> int:
                 base_url=args.base_url,
             )
             payload["dicts"] = {
+                "categories": res["dicts"].get("categories") or [],
                 "coverage": res["dicts"].get("coverage"),
                 "character_data": res["dicts"].get("character_data"),
                 "shell_only_omitted_count": 0 if args.include_stubs else shell_count,
@@ -963,6 +983,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_l.add_argument("--max-chars", type=int, default=600, help="单条释义最大字数（0 表示不截断，默认 600）")
     p_l.add_argument("--prefix", action="store_true", help="启用词头前缀浏览")
     p_l.add_argument("--context", help="附带上下文语境句子")
+    p_l.add_argument("--category", help="按官网 5 大读者分类筛选（buddhist / hanzi / sanskrit_pali / tibetan / foreign，支持逗号多选）")
     p_l.add_argument("--dict", help="按辞典名称子串筛选（如 佛光 / 广韵 / 藏 / Monier）")
     p_l.add_argument("--filter-lang", help="按辞典语种筛选（zh / en / ja / sa / pi / bo / de / ko）")
     p_l.add_argument("--scans", action="store_true", help="显示权威扫描原图公网直链")
@@ -990,6 +1011,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_d.add_argument("--max-chars", type=int, default=1000, help="单条释义最大字数（0 表示不截断，默认 1000）")
     p_d.add_argument("--prefix", action="store_true", help="启用词头前缀浏览")
     p_d.add_argument("--context", help="附带上下文语境")
+    p_d.add_argument("--category", help="按官网 5 大读者分类筛选（buddhist / hanzi / sanskrit_pali / tibetan / foreign，支持逗号多选）")
     p_d.add_argument("--dict", help="按辞典名称子串筛选")
     p_d.add_argument("--filter-lang", help="按辞典语种筛选（zh / en / ja / sa / pi / bo / de / ko）")
     p_d.add_argument("--scans", action="store_true", help="显示扫描原图公网链接")

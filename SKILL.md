@@ -30,10 +30,12 @@ python3 scripts/fodict.py lookup 般若
 python3 scripts/fodict.py wiki 般若 --sources
 python3 scripts/fodict.py wiki 般若 --lang en --sense 1
 
-# 3. 逐辞典考据（支持按辞典名、语种、前缀、上下文语境筛选，或查看全文与扫描原图）
+# 3. 逐辞典考据（支持官网 5 大分类、辞典名、语种、前缀、上下文筛选，或查看全文与扫描原图）
+python3 scripts/fodict.py dicts 般若 --category buddhist --max-chars 0
+python3 scripts/fodict.py dicts 一 --category hanzi --top 8
+python3 scripts/fodict.py dicts prajna --category sanskrit_pali --top 10
+python3 scripts/fodict.py dicts བྱང་ཆུབ --category tibetan --top 8
 python3 scripts/fodict.py dicts 涅槃 --dict 佛光 --max-chars 0
-python3 scripts/fodict.py dicts prajna --filter-lang sa --top 10
-python3 scripts/fodict.py dicts བྱང་ཆུབ --top 8
 python3 scripts/fodict.py dicts 般若 --prefix --limit 5
 python3 scripts/fodict.py dicts 色 --context "色即是空"
 
@@ -67,9 +69,9 @@ python3 scripts/fodict.py health
 | 层级 | 适用场景 | 推荐命令 | 输出重点 |
 | :--- | :--- | :--- | :--- |
 | **L1 快速释义** | “什么是 XX”“解释一下 XX” | `lookup <词>` | 给出核心定义、梵巴原语、2–3 部代表辞典出处与网页直达链接 |
-| **L2 深度考据** | 比较各家辞典异同、查多义项与学界分歧、带经文语境查词 | `wiki <词> --sources` + `dicts <词> --limit 10 --max-chars 0`（可配 `--context` / `--dict`） | 完整呈现多义项、诸典分歧与各辞典原始释义，保留完整出处 |
-| **L3 梵巴藏词源与读音** | 查梵文/巴利文/藏文词根、跨语对照或生成梵音朗读 | `sanskrit <词>` + `dicts <词> --filter-lang sa/pi/bo/en/ja` + 按需 `tts` | 给出 IAST / 巴利 / 藏文 Wylie 或 Unicode 对应、词根义与音频文件路径 |
-| **L4 单字音韵与原图** | 查汉字部首、切韵音系、说文解字、康熙字典与原书图版 | `char <字> --all` + `dicts <字> --scans` | 分来源列出注音、字形、异体与权威原图直链，不跨源混拼字段 |
+| **L2 深度考据** | 比较各家辞典异同、查多义项与学界分歧、带经文语境查词 | `wiki <词> --sources` + `dicts <词> --category buddhist --limit 10 --max-chars 0`（可配 `--context` / `--dict`） | 完整呈现多义项、诸典分歧与各辞典原始释义，保留完整出处 |
+| **L3 梵巴藏词源与读音** | 查梵文/巴利文/藏文词根、跨语对照或生成梵音朗读 | `sanskrit <词>` + `dicts <词> --category sanskrit_pali,tibetan` + 按需 `tts` | 给出 IAST / 巴利 / 藏文 Wylie 或 Unicode 对应、词根义与音频文件路径 |
+| **L4 单字音韵与原图** | 查汉字部首、切韵音系、说文解字、康熙字典与原书图版 | `char <字> --all` + `dicts <字> --category hanzi --scans` | 分来源列出注音、字形、异体与权威原图直链，不跨源混拼字段 |
 | **L5 批量术语核校** | 论文、译稿、讲义术语表批量查证 | `batch <词1> <词2> ...` 或 `batch -f terms.txt` | 输出术语对照表，标注百科覆盖、梵巴原语与主要辞典依据 |
 
 ---
@@ -120,8 +122,8 @@ python3 scripts/fodict.py health
 如当前环境不可用 Python 3，可直接调用以下公网只读接口（务必对非 ASCII 查询词做 URL 编码）：
 
 ```bash
-# 多辞典统一检索（支持 per_dictionary_limit=1..100、prefix=true、context=...）
-curl -sG 'https://dict.fo/api/dictionaries/resolve' --data-urlencode 'q=般若' --data 'per_dictionary_limit=3'
+# 多辞典统一检索（支持 category=buddhist|hanzi|sanskrit_pali|tibetan|foreign、per_dictionary_limit=1..100、prefix=true、context=...）
+curl -sG 'https://dict.fo/api/dictionaries/resolve' --data-urlencode 'q=般若' --data 'category=buddhist' --data 'per_dictionary_limit=3'
 
 # AI 四语佛学百科精解
 curl -sG 'https://dict.fo/api/wiki/entry' --data-urlencode 'q=般若'
